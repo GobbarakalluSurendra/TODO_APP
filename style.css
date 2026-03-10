@@ -257,6 +257,53 @@ select option {
     text-decoration: underline;
 }
 
+/* Social Login */
+.social-divider {
+    display: flex;
+    align-items: center;
+    text-align: center;
+    margin: 24px 0;
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+}
+
+.social-divider::before,
+.social-divider::after {
+    content: '';
+    flex: 1;
+    border-bottom: 1px solid var(--glass-border);
+}
+
+.social-divider span {
+    padding: 0 10px;
+}
+
+.btn-social {
+    background: white;
+    color: #3c4043;
+    width: 100%;
+    padding: 12px;
+    border-radius: 12px;
+    font-weight: 500;
+    font-size: 1rem;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.btn-social:hover {
+    background: #f8f9fa;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.google-icon {
+    width: 20px;
+    height: 20px;
+}
+
 @keyframes slideUp {
     from {
         opacity: 0;

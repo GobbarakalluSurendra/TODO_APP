@@ -1,3 +1,30 @@
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
+
+// ==========================================
+// PASTE YOUR FIREBASE CONFIG OBJECT HERE
+// ==========================================
+const firebaseConfig = {
+    apiKey: "AIzaSyDuvUpeHeChrD-muRAA_D1uivos9LaCIow",
+    authDomain: "todo-app2404.firebaseapp.com",
+    projectId: "todo-app2404",
+    storageBucket: "todo-app2404.firebasestorage.app",
+    messagingSenderId: "918193312818",
+    appId: "1:918193312818:web:4da1e57cac2e155a1c182b",
+    measurementId: "G-VKV6ESYR0E"
+};
+
+// Initialize Firebase
+let auth = null;
+let googleProvider = null;
+try {
+    const app = initializeApp(firebaseConfig);
+    auth = getAuth(app);
+    googleProvider = new GoogleAuthProvider();
+} catch (e) {
+    console.warn("Firebase config is missing or invalid. App will not function correctly until you provide keys.");
+}
+
 // State Management
 let currentUser = null;
 let tasks = [];
@@ -11,6 +38,7 @@ const registerForm = document.getElementById("registerForm");
 const showRegisterBtn = document.getElementById("showRegisterBtn");
 const showLoginBtn = document.getElementById("showLoginBtn");
 const authTitle = document.getElementById("authTitle");
+const googleLoginBtn = document.getElementById("googleLoginBtn");
 
 const loginUsername = document.getElementById("loginUsername");
 const loginPassword = document.getElementById("loginPassword");
@@ -59,30 +87,28 @@ const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 
 // Initialization
 document.addEventListener("DOMContentLoaded", () => {
-    checkLoginState();
     setupDateDisplay();
     populateQuickAddDates();
     attachEventListeners();
-});
 
-// Authentication (Simulated with LocalStorage)
-function getAccounts() {
-    return JSON.parse(localStorage.getItem("elevate_accounts")) || {};
-}
-
-function saveAccounts(accounts) {
-    localStorage.setItem("elevate_accounts", JSON.stringify(accounts));
-}
-
-function checkLoginState() {
-    const loggedInUser = localStorage.getItem("elevate_user");
-    if (loggedInUser) {
-        currentUser = loggedInUser;
-        showApp(loggedInUser);
+    // Listen for Firebase Auth state changes
+    if (auth) {
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                // User is signed in
+                const displayName = user.displayName || user.email.split('@')[0];
+                currentUser = user.uid; // Use UID for data scoping
+                showApp(displayName);
+            } else {
+                // User is signed out
+                showAuth();
+            }
+        });
     } else {
         showAuth();
+        authTitle.textContent = "Error: Missing Firebase Keys";
     }
-}
+});
 
 function showAuth() {
     appContainer.classList.add("hidden");
@@ -123,10 +149,25 @@ showLoginBtn.addEventListener("click", (e) => {
     authTitle.textContent = "Welcome to Elevate";
 });
 
-// Register Logic
-registerForm.addEventListener("submit", (e) => {
+// Google Login
+if (googleLoginBtn) {
+    googleLoginBtn.addEventListener("click", async () => {
+        if (!auth) return alert("Firebase keys not configured.");
+        try {
+            await signInWithPopup(auth, googleProvider);
+            // onAuthStateChanged handles UI redirect
+        } catch (error) {
+            alert(`Google Sign-In failed: ${error.message}`);
+        }
+    });
+}
+
+// Register Logic (Email/Password)
+registerForm.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const username = regUsername.value.trim();
+    if (!auth) return alert("Firebase keys not configured.");
+
+    const email = regUsername.value.trim(); // Using the username field for email
     const password = regPassword.value;
     const confirm = regPasswordConfirm.value;
 
@@ -135,58 +176,53 @@ registerForm.addEventListener("submit", (e) => {
         return;
     }
 
-    const accounts = getAccounts();
-    if (accounts[username]) {
-        alert("Username already exists. Please choose another or login.");
-        return;
+    try {
+        await createUserWithEmailAndPassword(auth, email, password);
+        // User created and logged in automatically. 
+        // onAuthStateChanged will handle UI.
+        regUsername.value = "";
+        regPassword.value = "";
+        regPasswordConfirm.value = "";
+    } catch (error) {
+        alert(`Registration failed: ${error.message}`);
     }
-
-    accounts[username] = password;
-    saveAccounts(accounts);
-
-    // Auto-login
-    localStorage.setItem("elevate_user", username);
-    currentUser = username;
-    showApp(username);
-
-    regUsername.value = "";
-    regPassword.value = "";
-    regPasswordConfirm.value = "";
 });
 
-// Login Logic
-loginForm.addEventListener("submit", (e) => {
+// Login Logic (Email/Password)
+loginForm.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const username = loginUsername.value.trim();
+    if (!auth) return alert("Firebase keys not configured.");
+
+    const email = loginUsername.value.trim();
     const password = loginPassword.value;
 
-    const accounts = getAccounts();
-
-    if (accounts[username] && accounts[username] === password) {
-        localStorage.setItem("elevate_user", username);
-        currentUser = username;
-        showApp(username);
+    try {
+        await signInWithEmailAndPassword(auth, email, password);
         loginUsername.value = "";
         loginPassword.value = "";
-    } else {
-        alert("Invalid username or password.");
+    } catch (error) {
+        alert("Invalid email or password.");
     }
 });
 
 // Logout Logic
-logoutBtn.addEventListener("click", () => {
-    localStorage.removeItem("elevate_user");
-    currentUser = null;
-    tasks = []; // Clear tasks array from memory
+logoutBtn.addEventListener("click", async () => {
+    if (!auth) return;
+    try {
+        await signOut(auth);
 
-    // Wipe DOM to prevent ghosts
-    statTotal.textContent = "0";
-    statCompleted.textContent = "0";
-    statPending.textContent = "0";
-    todayTaskList.innerHTML = "";
-    weeklyGridCards.innerHTML = "";
+        currentUser = null;
+        tasks = []; // Clear tasks array from memory
 
-    showAuth();
+        // Wipe DOM to prevent ghosts
+        statTotal.textContent = "0";
+        statCompleted.textContent = "0";
+        statPending.textContent = "0";
+        todayTaskList.innerHTML = "<li>Loading tasks...</li>";
+        weeklyGridCards.innerHTML = "";
+    } catch (error) {
+        alert("Error signing out.");
+    }
 });
 
 // Navigation
