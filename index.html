@@ -1,20 +1,205 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Interactive To-Do List</title>
+    <meta name="description" content="A premium real-time Todo application with a 6-day weekly dashboard.">
+    <title>Elevate - Task Manager</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome styling for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
     <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
 
-<div class="todo-container">
-    <h2>To-Do List</h2>
-    <input type="text" id="taskInput" placeholder="Add a new task...">
-    <button id="addBtn">Add</button>
-    <ul id="taskList"></ul>
-</div>
+    <!-- Background Animated Shapes (Glassmorphism Base) -->
+    <div class="blob shape-1"></div>
+    <div class="blob shape-2"></div>
+    <div class="blob shape-3"></div>
 
-<script src="script.js"></script>
+    <!-- AUTH CONTAINER -->
+    <div id="auth-container" class="glass-container active">
+        <div class="login-header">
+            <div class="logo-icon"><i class="fa-solid fa-check-double"></i></div>
+            <h2 id="authTitle">Welcome to Elevate</h2>
+            <p>Your powerful daily task companion.</p>
+        </div>
+
+        <!-- Login Form -->
+        <form id="loginForm" class="auth-form">
+            <div class="input-group">
+                <i class="fa-solid fa-user"></i>
+                <input type="text" id="loginUsername" placeholder="Username" required autocomplete="username">
+            </div>
+            <div class="input-group">
+                <i class="fa-solid fa-lock"></i>
+                <input type="password" id="loginPassword" placeholder="Password" required
+                    autocomplete="current-password">
+            </div>
+            <button type="submit" class="btn-primary login-btn">Sign In <i class="fa-solid fa-arrow-right"></i></button>
+            <div class="auth-switch">
+                Don't have an account? <a href="#" id="showRegisterBtn">Register</a>
+            </div>
+        </form>
+
+        <!-- Register Form -->
+        <form id="registerForm" class="auth-form hidden">
+            <div class="input-group">
+                <i class="fa-solid fa-user"></i>
+                <input type="text" id="regUsername" placeholder="Choose Username" required autocomplete="username">
+            </div>
+            <div class="input-group">
+                <i class="fa-solid fa-lock"></i>
+                <input type="password" id="regPassword" placeholder="Create Password" required
+                    autocomplete="new-password">
+            </div>
+            <div class="input-group">
+                <i class="fa-solid fa-lock"></i>
+                <input type="password" id="regPasswordConfirm" placeholder="Confirm Password" required
+                    autocomplete="new-password">
+            </div>
+            <button type="submit" class="btn-primary login-btn">Create Account <i
+                    class="fa-solid fa-user-plus"></i></button>
+            <div class="auth-switch">
+                Already have an account? <a href="#" id="showLoginBtn">Sign In</a>
+            </div>
+        </form>
+    </div>
+
+    <!-- MAIN APP CONTAINER -->
+    <div id="app-container" class="glass-container hidden app-layout">
+
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo-icon small"><i class="fa-solid fa-check-double"></i></div>
+                <h3>Elevate</h3>
+            </div>
+
+            <nav class="sidebar-nav">
+                <button class="nav-item active" data-view="dashboard">
+                    <i class="fa-solid fa-chart-pie"></i>
+                    <span>Dashboard</span>
+                </button>
+                <button class="nav-item" data-view="today">
+                    <i class="fa-solid fa-calendar-day"></i>
+                    <span>Today's Tasks</span>
+                </button>
+                <button class="nav-item" data-view="weekly">
+                    <i class="fa-solid fa-calendar-week"></i>
+                    <span>6-Day Plan</span>
+                </button>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div id="userProfile" class="user-profile">
+                    <div class="avatar"><i class="fa-solid fa-user-astronaut"></i></div>
+                    <span id="displayUsername">User</span>
+                </div>
+                <button id="logoutBtn" class="nav-item logout">
+                    <i class="fa-solid fa-arrow-right-from-bracket"></i>
+                    <span>Logout</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+
+            <header class="top-bar">
+                <h1 id="viewTitle">Dashboard</h1>
+                <div class="date-display" id="currentDateDisplay"></div>
+            </header>
+
+            <!-- VIEW: DASHBOARD (Overview) -->
+            <section id="view-dashboard" class="view-section active">
+
+                <div class="stats-grid">
+                    <div class="stat-card glass-card">
+                        <div class="stat-icon"><i class="fa-solid fa-list-check"></i></div>
+                        <div class="stat-details">
+                            <h3 id="statTotal">0</h3>
+                            <p>Total Tasks</p>
+                        </div>
+                    </div>
+                    <div class="stat-card glass-card">
+                        <div class="stat-icon success"><i class="fa-solid fa-circle-check"></i></div>
+                        <div class="stat-details">
+                            <h3 id="statCompleted">0</h3>
+                            <p>Completed</p>
+                        </div>
+                    </div>
+                    <div class="stat-card glass-card">
+                        <div class="stat-icon warning"><i class="fa-solid fa-clock"></i></div>
+                        <div class="stat-details">
+                            <h3 id="statPending">0</h3>
+                            <p>Pending</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="dashboard-panels">
+                    <div class="panel glass-card double-col">
+                        <div class="panel-header">
+                            <h3>Quick Add</h3>
+                        </div>
+                        <div class="quick-add-form">
+                            <input type="text" id="quickTaskInput" placeholder="What needs to be done?">
+                            <select id="quickTaskDay">
+                                <!-- Populated by JS -->
+                            </select>
+                            <button id="quickAddBtn" class="btn-primary"><i class="fa-solid fa-plus"></i> Add</button>
+                        </div>
+                    </div>
+                </div>
+
+            </section>
+
+
+            <!-- VIEW: TODAY -->
+            <section id="view-today" class="view-section">
+                <div class="todo-manager glass-card">
+                    <div class="input-row">
+                        <input type="text" id="todayTaskInput" placeholder="Add a task for today...">
+                        <button id="todayAddBtn" class="btn-primary add-btn"><i class="fa-solid fa-plus"></i></button>
+                    </div>
+                    <ul id="todayTaskList" class="task-list">
+                        <!-- Tasks go here -->
+                        <div class="empty-state">No tasks for today. Enjoy your day!</div>
+                    </ul>
+                </div>
+            </section>
+
+            <!-- VIEW: WEEKLY (6-Day) -->
+            <section id="view-weekly" class="view-section">
+                <div class="weekly-grid" id="weeklyGridCards">
+                    <!-- 6 cards generated by JS -->
+                </div>
+            </section>
+
+        </main>
+
+        <!-- EDIT MODAL -->
+        <div id="editModal" class="modal-overlay hidden">
+            <div class="modal-content glass-card">
+                <h3>Edit Task</h3>
+                <input type="text" id="editTaskInput">
+                <div class="modal-actions">
+                    <button id="cancelEditBtn" class="btn-secondary">Cancel</button>
+                    <button id="saveEditBtn" class="btn-primary">Save Changes</button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script src="script.js"></script>
 </body>
+
 </html>

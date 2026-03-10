@@ -1,78 +1,460 @@
-const input = document.getElementById("taskInput");
-const addBtn = document.getElementById("addBtn");
-const taskList = document.getElementById("taskList");
+// State Management
+let currentUser = null;
+let tasks = [];
+let currentEditTaskId = null;
 
-// Load tasks from localStorage on page load
-window.onload = loadTasks;
+// DOM Elements - Auth & App
+const authContainer = document.getElementById("auth-container");
+const appContainer = document.getElementById("app-container");
+const loginForm = document.getElementById("loginForm");
+const registerForm = document.getElementById("registerForm");
+const showRegisterBtn = document.getElementById("showRegisterBtn");
+const showLoginBtn = document.getElementById("showLoginBtn");
+const authTitle = document.getElementById("authTitle");
 
-// Add task on button click
-addBtn.addEventListener("click", addTask);
+const loginUsername = document.getElementById("loginUsername");
+const loginPassword = document.getElementById("loginPassword");
+const regUsername = document.getElementById("regUsername");
+const regPassword = document.getElementById("regPassword");
+const regPasswordConfirm = document.getElementById("regPasswordConfirm");
 
-// Add task on Enter key
-input.addEventListener("keypress", function(e) {
-    if(e.key === "Enter") addTask();
+const userProfileDisplay = document.getElementById("displayUsername");
+const logoutBtn = document.getElementById("logoutBtn");
+
+// DOM Elements - Navigation & Views
+const navItems = document.querySelectorAll(".nav-item[data-view]");
+const viewSections = document.querySelectorAll(".view-section");
+const viewTitle = document.getElementById("viewTitle");
+const currentDateDisplay = document.getElementById("currentDateDisplay");
+
+// DOM Elements - Stats
+const statTotal = document.getElementById("statTotal");
+const statCompleted = document.getElementById("statCompleted");
+const statPending = document.getElementById("statPending");
+
+// DOM Elements - Forms & Lists
+const quickAddBtn = document.getElementById("quickAddBtn");
+const quickTaskInput = document.getElementById("quickTaskInput");
+const quickTaskDay = document.getElementById("quickTaskDay");
+const todayAddBtn = document.getElementById("todayAddBtn");
+const todayTaskInput = document.getElementById("todayTaskInput");
+const todayTaskList = document.getElementById("todayTaskList");
+const weeklyGridCards = document.getElementById("weeklyGridCards");
+
+// DOM Elements - Modal Edit
+const editModal = document.getElementById("editModal");
+const editTaskInput = document.getElementById("editTaskInput");
+const cancelEditBtn = document.getElementById("cancelEditBtn");
+const saveEditBtn = document.getElementById("saveEditBtn");
+
+// Utilities
+const getLocalISODate = (dateObj) => {
+    const tzOffset = dateObj.getTimezoneOffset() * 60000;
+    return new Date(dateObj.getTime() - tzOffset).toISOString().split('T')[0];
+};
+const getTodayStr = () => getLocalISODate(new Date());
+const generateId = () => '_' + Math.random().toString(36).substr(2, 9);
+const daysOfWeek = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+// Initialization
+document.addEventListener("DOMContentLoaded", () => {
+    checkLoginState();
+    setupDateDisplay();
+    populateQuickAddDates();
+    attachEventListeners();
 });
 
-function addTask() {
-    const taskText = input.value.trim();
-    if(taskText === "") return;
-
-    const task = { text: taskText, completed: false };
-    addTaskToDOM(task);
-    saveTask(task);
-
-    input.value = "";
+// Authentication (Simulated with LocalStorage)
+function getAccounts() {
+    return JSON.parse(localStorage.getItem("elevate_accounts")) || {};
 }
 
-function addTaskToDOM(task) {
+function saveAccounts(accounts) {
+    localStorage.setItem("elevate_accounts", JSON.stringify(accounts));
+}
+
+function checkLoginState() {
+    const loggedInUser = localStorage.getItem("elevate_user");
+    if (loggedInUser) {
+        currentUser = loggedInUser;
+        showApp(loggedInUser);
+    } else {
+        showAuth();
+    }
+}
+
+function showAuth() {
+    appContainer.classList.add("hidden");
+    authContainer.classList.remove("hidden");
+    loginForm.classList.remove("hidden");
+    registerForm.classList.add("hidden");
+    authTitle.textContent = "Welcome to Elevate";
+}
+
+function showApp(username) {
+    userProfileDisplay.textContent = username;
+    authContainer.classList.add("hidden");
+    appContainer.classList.remove("hidden");
+
+    // Set Dashboard as active view on load
+    navItems.forEach(n => n.classList.remove("active"));
+    navItems[0].classList.add("active");
+    viewSections.forEach(v => v.classList.remove("active"));
+    document.getElementById("view-dashboard").classList.add("active");
+    viewTitle.textContent = "Dashboard";
+
+    loadTasks();
+    renderAllViews();
+}
+
+// Auth Form Switching
+showRegisterBtn.addEventListener("click", (e) => {
+    e.preventDefault();
+    loginForm.classList.add("hidden");
+    registerForm.classList.remove("hidden");
+    authTitle.textContent = "Create an Account";
+});
+
+showLoginBtn.addEventListener("click", (e) => {
+    e.preventDefault();
+    registerForm.classList.add("hidden");
+    loginForm.classList.remove("hidden");
+    authTitle.textContent = "Welcome to Elevate";
+});
+
+// Register Logic
+registerForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const username = regUsername.value.trim();
+    const password = regPassword.value;
+    const confirm = regPasswordConfirm.value;
+
+    if (password !== confirm) {
+        alert("Passwords do not match!");
+        return;
+    }
+
+    const accounts = getAccounts();
+    if (accounts[username]) {
+        alert("Username already exists. Please choose another or login.");
+        return;
+    }
+
+    accounts[username] = password;
+    saveAccounts(accounts);
+
+    // Auto-login
+    localStorage.setItem("elevate_user", username);
+    currentUser = username;
+    showApp(username);
+
+    regUsername.value = "";
+    regPassword.value = "";
+    regPasswordConfirm.value = "";
+});
+
+// Login Logic
+loginForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const username = loginUsername.value.trim();
+    const password = loginPassword.value;
+
+    const accounts = getAccounts();
+
+    if (accounts[username] && accounts[username] === password) {
+        localStorage.setItem("elevate_user", username);
+        currentUser = username;
+        showApp(username);
+        loginUsername.value = "";
+        loginPassword.value = "";
+    } else {
+        alert("Invalid username or password.");
+    }
+});
+
+// Logout Logic
+logoutBtn.addEventListener("click", () => {
+    localStorage.removeItem("elevate_user");
+    currentUser = null;
+    tasks = []; // Clear tasks array from memory
+
+    // Wipe DOM to prevent ghosts
+    statTotal.textContent = "0";
+    statCompleted.textContent = "0";
+    statPending.textContent = "0";
+    todayTaskList.innerHTML = "";
+    weeklyGridCards.innerHTML = "";
+
+    showAuth();
+});
+
+// Navigation
+navItems.forEach(item => {
+    item.addEventListener("click", () => {
+        // Remove active from all nav items
+        navItems.forEach(nav => nav.classList.remove("active"));
+        item.classList.add("active");
+
+        // Hide all views
+        viewSections.forEach(section => section.classList.remove("active"));
+
+        // Show target view
+        const viewId = item.getAttribute("data-view");
+        document.getElementById(`view-${viewId}`).classList.add("active");
+
+        // Update Title
+        viewTitle.textContent = item.querySelector("span").textContent;
+
+        // Re-render specifically if needed
+        renderAllViews();
+    });
+});
+
+// Core Logic - Task Management
+function loadTasks() {
+    const savedTasks = localStorage.getItem(`elevate_tasks_${currentUser}`);
+    if (savedTasks) {
+        tasks = JSON.parse(savedTasks);
+    } else {
+        tasks = []; // Default empty
+    }
+}
+
+function saveTasks() {
+    localStorage.setItem(`elevate_tasks_${currentUser}`, JSON.stringify(tasks));
+    renderAllViews();
+}
+
+function addTask(text, dateStr) {
+    if (!text.trim()) return;
+    const newTask = {
+        id: generateId(),
+        text: text.trim(),
+        date: dateStr,
+        completed: false,
+        createdAt: new Date().toISOString()
+    };
+    tasks.push(newTask);
+    saveTasks();
+}
+
+function toggleTask(id) {
+    const task = tasks.find(t => t.id === id);
+    if (task) {
+        task.completed = !task.completed;
+        saveTasks();
+    }
+}
+
+function deleteTask(id) {
+    tasks = tasks.filter(t => t.id !== id);
+    saveTasks();
+}
+
+function openEditModal(id) {
+    const task = tasks.find(t => t.id === id);
+    if (task) {
+        currentEditTaskId = id;
+        editTaskInput.value = task.text;
+        editModal.classList.remove("hidden");
+        editTaskInput.focus();
+    }
+}
+
+function closeEditModal() {
+    editModal.classList.add("hidden");
+    currentEditTaskId = null;
+    editTaskInput.value = "";
+}
+
+function saveEditedTask() {
+    const newText = editTaskInput.value.trim();
+    if (newText && currentEditTaskId) {
+        const task = tasks.find(t => t.id === currentEditTaskId);
+        if (task) {
+            task.text = newText;
+            saveTasks();
+        }
+    }
+    closeEditModal();
+}
+
+// Rendering Views
+function renderAllViews() {
+    renderStats();
+    renderTodayView();
+    renderWeeklyView();
+}
+
+function renderStats() {
+    statTotal.textContent = tasks.length;
+    const completedCount = tasks.filter(t => t.completed).length;
+    statCompleted.textContent = completedCount;
+    statPending.textContent = tasks.length - completedCount;
+}
+
+function createTaskElement(task) {
     const li = document.createElement("li");
-    li.textContent = task.text;
+    li.className = `task-item ${task.completed ? 'completed' : ''}`;
 
-    if(task.completed) li.classList.add("completed");
+    li.innerHTML = `
+        <div class="task-content">
+            <div class="checkbox" onclick="toggleTask('${task.id}')">
+                <i class="fa-solid fa-check"></i>
+            </div>
+            <span class="task-text">${task.text}</span>
+        </div>
+        <div class="task-actions">
+            <button class="action-btn edit" onclick="openEditModal('${task.id}')" title="Edit text">
+                <i class="fa-solid fa-pen"></i>
+            </button>
+            <button class="action-btn delete" onclick="deleteTask('${task.id}')" title="Delete Task">
+                <i class="fa-solid fa-trash"></i>
+            </button>
+        </div>
+    `;
+    return li;
+}
 
-    // Toggle completed
-    li.addEventListener("click", () => {
-        li.classList.toggle("completed");
-        updateTaskInStorage(task.text, li.classList.contains("completed"));
+function renderTodayView() {
+    const todayStr = getTodayStr();
+    const todayTasks = tasks.filter(t => t.date === todayStr);
+
+    todayTaskList.innerHTML = "";
+    if (todayTasks.length === 0) {
+        todayTaskList.innerHTML = `<div class="empty-state">No tasks for today. Add one above!</div>`;
+        return;
+    }
+
+    // Sort: pending first, completed last
+    todayTasks.sort((a, b) => (a.completed === b.completed) ? 0 : a.completed ? 1 : -1);
+
+    todayTasks.forEach(task => {
+        todayTaskList.appendChild(createTaskElement(task));
+    });
+}
+
+// Generates an array of Date objects for the next 6 days (including today)
+function getNextSixDays() {
+    const days = [];
+    for (let i = 0; i < 6; i++) {
+        const d = new Date();
+        d.setDate(d.getDate() + i);
+        days.push(d);
+    }
+    return days;
+}
+
+function populateQuickAddDates() {
+    const nextDays = getNextSixDays();
+    quickTaskDay.innerHTML = "";
+    nextDays.forEach((d, index) => {
+        const option = document.createElement("option");
+        option.value = getLocalISODate(d);
+
+        let label = `${daysOfWeek[d.getDay()]}, ${d.getDate()} ${months[d.getMonth()]}`;
+        if (index === 0) label = "Today (" + label + ")";
+        if (index === 1) label = "Tomorrow (" + label + ")";
+
+        option.textContent = label;
+        quickTaskDay.appendChild(option);
+    });
+}
+
+function renderWeeklyView() {
+    weeklyGridCards.innerHTML = "";
+    const nextDays = getNextSixDays();
+    const todayStr = getTodayStr();
+
+    nextDays.forEach((dateObj, idx) => {
+        const dateStr = getLocalISODate(dateObj);
+        const isToday = dateStr === todayStr;
+
+        // Filter tasks for this specific date string
+        const dayTasks = tasks.filter(t => t.date === dateStr);
+        dayTasks.sort((a, b) => (a.completed === b.completed) ? 0 : a.completed ? 1 : -1);
+
+        const card = document.createElement("div");
+        card.className = `day-card glass-card ${isToday ? 'today' : ''}`;
+
+        let label = daysOfWeek[dateObj.getDay()];
+        if (isToday) label = "Today";
+        else if (idx === 1) label = "Tomorrow";
+
+        const formattedDate = `${months[dateObj.getMonth()]} ${dateObj.getDate()}`;
+
+        let tasksHTML = "";
+        if (dayTasks.length === 0) {
+            tasksHTML = `<div class="empty-state" style="padding: 20px 10px; font-size: 0.9em;">Clear schedule</div>`;
+        } else {
+            tasksHTML = `<ul class="day-task-list">`;
+            dayTasks.forEach(task => {
+                tasksHTML += `
+                <li class="task-item ${task.completed ? 'completed' : ''}">
+                    <div class="task-content" style="gap: 10px;">
+                        <div class="checkbox" onclick="toggleTask('${task.id}')">
+                            <i class="fa-solid fa-check"></i>
+                        </div>
+                        <span class="task-text">${task.text}</span>
+                    </div>
+                </li>`;
+            });
+            tasksHTML += `</ul>`;
+        }
+
+        card.innerHTML = `
+            <div class="day-header">
+                <h3>${label}</h3>
+                <span class="day-date">${formattedDate}</span>
+            </div>
+            ${tasksHTML}
+        `;
+
+        weeklyGridCards.appendChild(card);
+    });
+}
+
+// Event Listeners for Forms and Inputs
+function attachEventListeners() {
+    // Quick Add Dashboard
+    quickAddBtn.addEventListener("click", () => {
+        const val = quickTaskInput.value;
+        const dateStr = quickTaskDay.value;
+        addTask(val, dateStr);
+        quickTaskInput.value = "";
     });
 
-    // Delete button
-    const deleteBtn = document.createElement("button");
-    deleteBtn.textContent = "Delete";
-    deleteBtn.className = "delete-btn";
-    deleteBtn.onclick = (e) => {
-        e.stopPropagation();
-        li.remove();
-        deleteTaskFromStorage(task.text);
-    };
+    quickTaskInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+            quickAddBtn.click();
+        }
+    });
 
-    li.appendChild(deleteBtn);
-    taskList.appendChild(li);
+    // Today View Add
+    todayAddBtn.addEventListener("click", () => {
+        const val = todayTaskInput.value;
+        const dateStr = getTodayStr();
+        addTask(val, dateStr);
+        todayTaskInput.value = "";
+    });
+
+    todayTaskInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+            todayAddBtn.click();
+        }
+    });
+
+    // Edit Modal
+    cancelEditBtn.addEventListener("click", closeEditModal);
+    saveEditBtn.addEventListener("click", saveEditedTask);
+    editTaskInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") saveEditedTask();
+        if (e.key === "Escape") closeEditModal();
+    });
 }
 
-// Save task to localStorage
-function saveTask(task) {
-    let tasks = JSON.parse(localStorage.getItem("tasks")) || [];
-    tasks.push(task);
-    localStorage.setItem("tasks", JSON.stringify(tasks));
-}
-
-// Load tasks from localStorage
-function loadTasks() {
-    const tasks = JSON.parse(localStorage.getItem("tasks")) || [];
-    tasks.forEach(task => addTaskToDOM(task));
-}
-
-// Update completed state in localStorage
-function updateTaskInStorage(taskText, completed) {
-    let tasks = JSON.parse(localStorage.getItem("tasks")) || [];
-    tasks = tasks.map(t => t.text === taskText ? { ...t, completed } : t);
-    localStorage.setItem("tasks", JSON.stringify(tasks));
-}
-
-// Delete task from localStorage
-function deleteTaskFromStorage(taskText) {
-    let tasks = JSON.parse(localStorage.getItem("tasks")) || [];
-    tasks = tasks.filter(t => t.text !== taskText);
-    localStorage.setItem("tasks", JSON.stringify(tasks));
+function setupDateDisplay() {
+    const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+    currentDateDisplay.textContent = new Date().toLocaleDateString(undefined, options);
 }
